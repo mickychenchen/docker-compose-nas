@@ -7,6 +7,7 @@ docker-compose.override.yml
 /homepage/*.js
 /sonarr
 /radarr
+/radarr4k
 /prowlarr
 /lidarr
 /bazarr
@@ -24,5 +25,12 @@ docker-compose.override.yml
 /cleanuparr
 /cross-seed
 /autobrr
+/suggestarr
 !/cleanuparr/blacklist.json
 !/cleanuparr/logs/.gitkeep
+/rclone/
+/teldrive/
+/gluetun/
+/yt-dlp-webui/
+backup.log
+backup.sh
