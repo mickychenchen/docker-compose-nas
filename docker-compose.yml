@@ -70,8 +70,6 @@ services:
       - homepage.widget.url=http://sonarr:8989/sonarr
       - homepage.widget.key=${SONARR_API_KEY}
     depends_on:
-      rclone-mount:
-        condition: service_healthy
       rclone-tg:
         condition: service_healthy
   radarr:
@@ -105,8 +103,6 @@ services:
       - homepage.widget.url=http://radarr:7878/radarr
       - homepage.widget.key=${RADARR_API_KEY}
     depends_on:
-      rclone-mount:
-        condition: service_healthy
       rclone-tg:
         condition: service_healthy
   radarr4k:
@@ -146,8 +142,6 @@ services:
       - homepage.widget.url=http://radarr4k:7878/radarr4k
       - homepage.widget.key=${RADARR4K_API_KEY}
     depends_on:
-      rclone-mount:
-        condition: service_healthy
       rclone-tg:
         condition: service_healthy
     profiles:
@@ -215,8 +209,6 @@ services:
       - homepage.widget.url=http://bazarr:6767/bazarr
       - homepage.widget.key=${BAZARR_API_KEY}
     depends_on:
-      rclone-mount:
-        condition: service_healthy
       rclone-tg:
         condition: service_healthy
   seerr:
@@ -411,14 +403,19 @@ services:
     environment:
       - VPN_SERVICE_PROVIDER=${VPN_PROVIDER}
       - VPN_TYPE=${VPN_TYPE}
-      #- SERVER_COUNTRIES=${VPN_SERVER_COUNTRY}
-      #- DOT=off
-      - DNS_SERVER=on
+      - WIREGUARD_PRIVATE_KEY=${WIREGUARD_PRIVATE_KEY}
+      #- OPENVPN_USER=${OPENVPN_USER}
+      #- OPENVPN_PASSWORD=${OPENVPN_PASSWORD}
+      - SERVER_COUNTRIES=${VPN_SERVER_COUNTRY}
+      #- DNS_SERVER=off
+      #- DNS_UPSTREAM_TYPE=plain
+      #- DNS_ADDRESS=1.1.1.1
       - FIREWALL_LAN_INPUT=yes
       - FIREWALL_VPN_INPUT_PORTS=8080,6881
       - PUID=${USER_ID}
       - PGID=${GROUP_ID}
       - TZ=${TIMEZONE}
+      - HTTPPROXY=on
     volumes:
       - ${CONFIG_ROOT:-.}/gluetun:/gluetun
     healthcheck:
@@ -428,6 +425,7 @@ services:
       retries: 5
     ports:
       - 3033:3033
+      - 8888:8888/tcp
       - 8080:8080
       - 6881:6881
       - 6881:6881/udp
@@ -564,9 +562,8 @@ services:
       - homepage.widget.type=jellyfin
       - homepage.widget.url=http://jellyfin:8096/jellyfin
       - homepage.widget.key=${JELLYFIN_API_KEY}
+      - homepage.widget.version=2
     depends_on:
-      rclone-mount:
-        condition: service_healthy
       rclone-tg:
         condition: service_healthy
   calibre-web:
@@ -607,6 +604,7 @@ services:
   homepage:
     image: ghcr.io/gethomepage/homepage:latest
     container_name: homepage
+    init: true
     environment:
       - HOMEPAGE_VAR_TITLE=${HOMEPAGE_VAR_TITLE}
       - HOMEPAGE_VAR_SEARCH_PROVIDER=${HOMEPAGE_VAR_SEARCH_PROVIDER}
@@ -631,8 +629,6 @@ services:
       - traefik.http.routers.homepage.tls.certresolver=myresolver
       - traefik.http.services.homepage.loadbalancer.server.port=3000
     depends_on:
-      rclone-mount:
-        condition: service_healthy
       rclone-tg:
         condition: service_healthy
   watchtower:
