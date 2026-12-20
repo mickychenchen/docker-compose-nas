@@ -30,7 +30,8 @@ docker-compose.override.yml
 !/cleanuparr/logs/.gitkeep
 /tandoor/nginx/Recipes.conf
 /rclone/
-/teldrive/
+/teldrive/*
+!/teldrive/docker-compose.yml
 /gluetun/
 /yt-dlp-webui/
 backup.log

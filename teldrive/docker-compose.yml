@@ -1,0 +1,136 @@
+services:
+  postgres:
+    image: groonga/pgroonga:latest-alpine-17
+    container_name: postgres_db
+    restart: always
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=${TELDRIVE_DB_PASSWORD}
+      - POSTGRES_DB=teldrive
+    volumes:
+      - ./teldrive/postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    profiles:
+      - teldrive
+
+  teldrive:
+    image: ghcr.io/tgdrive/teldrive:2.0.19
+    restart: always
+    container_name: teldrive
+    environment:
+      - TELDRIVE_SECURITY_DATA_KEY=${TELDRIVE_SECURITY_DATA_KEY}
+    volumes:
+      - ./teldrive/config.toml:/home/nonroot/.teldrive/config.toml:ro
+      - teldrive_image_cache:/var/cache/teldrive/images
+    depends_on:
+      postgres:
+        condition: service_healthy
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.teldrive.rule=(Host(`${TELDRIVE_HOSTNAME}`))
+      - traefik.http.routers.teldrive.tls=true
+      - traefik.http.routers.teldrive.tls.certresolver=myresolver
+      - traefik.http.services.teldrive.loadbalancer.server.port=8080
+      - homepage.group=Cloud Drive
+      - homepage.name=Teldrive
+      - homepage.icon=https://teldrive-docs.pages.dev/images/logo.png
+      - homepage.href=https://${TELDRIVE_HOSTNAME}
+      - homepage.description=Telegram Drive
+      - homepage.weight=1
+    profiles:
+      - teldrive
+
+  rclone-tg:
+    image: ghcr.io/tgdrive/rclone:1.76.1
+    restart: always
+    container_name: rclone-tg
+    cap_add:
+      - SYS_ADMIN
+    devices:
+      - /dev/fuse
+    environment:
+      - PUID=${USER_ID}
+      - PGID=${GROUP_ID}
+      - TZ=${TIMEZONE}
+    security_opt:
+      - apparmor:unconfined
+    volumes:
+      - ./teldrive/rclone/cache:/data/vfs_cache
+      - ./teldrive/rclone:/config/rclone
+      - ${DATA_ROOT}/tvbox:/data/tvbox:shared
+      - ${DATA_ROOT}/backups:/backups:shared
+    command: >
+      mount teldrive:tvbox /data/tvbox
+      --allow-other
+      --allow-non-empty
+      --vfs-cache-mode full
+      --cache-dir /data/vfs_cache
+      --vfs-cache-max-size 15G
+      --vfs-cache-max-age 24h
+      --dir-cache-time 24h
+      --poll-interval 1m
+      --buffer-size 64M
+      --vfs-read-ahead 2G
+      --vfs-read-chunk-size 64M
+      --vfs-read-chunk-size-limit 2G
+      --tpslimit 10
+      --transfers 8
+      --log-level INFO
+      --user-agent 'Jellyfin'
+      --rc
+      --rc-files /data/vfs_cache/webgui/current/build
+      --rc-addr :5572
+      --rc-no-auth
+    healthcheck:
+      test: ["CMD", "mountpoint", "-q", "/data/tvbox"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.rclone-tg.rule=(Host(`${TELDRIVE_HOSTNAME}`) && PathPrefix(`/rclone`))
+      - traefik.http.routers.rclone-tg.tls=true
+      - traefik.http.routers.rclone-tg.tls.certresolver=myresolver
+      - traefik.http.services.rclone-tg.loadbalancer.server.port=5572
+      - traefik.http.middlewares.rclone-tg-addslash.redirectregex.regex=^(https?://[^/]+/rclone)$$
+      - traefik.http.middlewares.rclone-tg-addslash.redirectregex.replacement=$${1}/
+      - traefik.http.middlewares.rclone-tg-strip.stripprefix.prefixes=/rclone
+      - traefik.http.routers.rclone-tg.middlewares=rclone-tg-addslash,rclone-tg-strip
+      - homepage.group=Cloud Drive
+      - homepage.name=Rclone-TG
+      - homepage.icon=rclone.png
+      - homepage.href=https://${TELDRIVE_HOSTNAME}/rclone
+      - homepage.description=Rclone Teldrive
+      - homepage.weight=0
+    depends_on:
+      - teldrive
+    profiles:
+      - teldrive
+
+  imgproxy:
+    image: darthsim/imgproxy
+    container_name: imgproxy
+    environment:
+      IMGPROXY_ALLOW_ORIGIN: "*"
+      IMGPROXY_ENFORCE_WEBP: true
+      IMGPROXY_MALLOC: "jemalloc"
+      IMGPROXY_DOWNLOAD_TIMEOUT: 30
+    restart: always
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.imgproxy.rule=Host(`${TELDRIVE_HOSTNAME}`) && PathPrefix(`/imgproxy`)
+      - traefik.http.routers.imgproxy.tls=true
+      - traefik.http.routers.imgproxy.tls.certresolver=myresolver
+      - traefik.http.services.imgproxy.loadbalancer.server.port=8080
+      - traefik.http.middlewares.imgproxy-strip.stripprefix.prefixes=/imgproxy
+      - traefik.http.routers.imgproxy.middlewares=imgproxy-strip
+    profiles:
+      - teldrive
+
+volumes:
+  postgres_data:
+  teldrive_image_cache:
