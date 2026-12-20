@@ -28,6 +28,7 @@ docker-compose.override.yml
 /suggestarr
 !/cleanuparr/blacklist.json
 !/cleanuparr/logs/.gitkeep
+/tandoor/nginx/Recipes.conf
 /rclone/
 /teldrive/
 /gluetun/

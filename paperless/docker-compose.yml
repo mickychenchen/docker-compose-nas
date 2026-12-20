@@ -3,8 +3,14 @@ services:
     image: ghcr.io/paperless-ngx/paperless-ngx:latest
     container_name: paperless_webserver
     restart: always
+    mem_limit: 512m
+    pids_limit: 300
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 1m
     depends_on:
-      - paperless-broker
+      paperless-broker:
+        condition: service_healthy
     volumes:
       - paperless-data:/usr/src/paperless/data
       - paperless-media:/usr/src/paperless/media
@@ -12,6 +18,13 @@ services:
       - ${CONFIG_ROOT:-.}/paperless/export:/usr/src/paperless/export
     env_file:
       - ${CONFIG_ROOT:-.}/paperless/.env
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "-S", "-L", "--max-time", "10", "http://localhost:8000"]
+      interval: 30s
+      timeout: 12s
+      retries: 5
+      # bytecode compile + migrations can take ~6-8 min even when idle
+      start_period: 15m
     environment:
       PAPERLESS_REDIS: redis://paperless-broker:6379
       PAPERLESS_FORCE_SCRIPT_NAME: /paperless
@@ -39,8 +52,18 @@ services:
     image: docker.io/library/redis:8
     container_name: paperless_broker
     restart: always
+    mem_limit: 128m
+    pids_limit: 200
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 30s
     volumes:
       - paperless-redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
     profiles:
       - paperless
 
@@ -62,6 +85,10 @@ services:
     depends_on:
       - paperless-webserver
     restart: always
+    mem_limit: 256m
+    pids_limit: 100
+    security_opt:
+      - no-new-privileges:true
     profiles:
       - paperless-backup
 
